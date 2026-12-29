@@ -97,7 +97,8 @@ const dot = a => a.filter(Boolean).join(' · ');
 const logo = c => `<span class="logo">${c.logo ? `<img src="${esc(c.logo)}" alt="${esc(c.name)}">` : `<b>${esc(c.name)}</b>`}</span>`;
 const pic = (p, cls = '', eager) => {
   const c = byId.get(p?.c ?? p) ?? { color: '#444' };
-  return `<div class="pic ${cls}" style="--c:${esc(c.color)}">${c.logo ? `<img class="ghost" src="${esc(c.logo)}" alt="">` : ''}${p?.i ? `<img class="i" src="${esc(p.i)}" alt="" decoding="async" referrerpolicy="no-referrer"${eager ? '' : ' loading="lazy"'}>` : ''}</div>`;
+  const src = cls === 'thumb' ? p?.i?.replace('/width/1280/height/720', '/width/320/height/180') : p?.i;
+  return `<div class="pic ${cls}" style="--c:${esc(c.color)}">${c.logo ? `<img class="ghost" src="${esc(c.logo)}" alt="">` : ''}${src ? `<img class="i" src="${esc(src)}" alt="" decoding="async" referrerpolicy="no-referrer"${eager ? '' : ' loading="lazy"'}>` : ''}</div>`;
 };
 document.addEventListener('load', e => e.target.classList?.contains('i') && e.target.classList.add('ok'), true);
 document.addEventListener('error', e => { const t = e.target; if (t.tagName === 'IMG' && !t.closest('.logo')) t.remove(); }, true);
@@ -167,6 +168,9 @@ function paint() {
   $('#rtime').innerHTML = `<b>${hm(t)}</b>`;
   $('#rtime').classList.toggle('is', S.live);
   $('#rtrack').setAttribute('aria-valuetext', `${dayName(k)} ${hm(t)}`);
+  // L'heure ronde cachée derrière la bulle ne doit pas dépasser à moitié.
+  $('#rscale .under')?.classList.remove('under');
+  const near = Math.round((t - R0) / 3600); if (Math.abs(t - R0 - near * 3600) < 1750) $('#rscale').children[near]?.classList.add('under');
   const back = $('#back');
   if (S.live) back?.remove();
   else if (!back) $('.head').insertAdjacentHTML('beforeend', '<button class="pill back" id="back" data-act="now">Maintenant</button>');

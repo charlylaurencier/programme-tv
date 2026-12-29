@@ -130,6 +130,7 @@ h2{font-size:22px;line-height:1.2;font-weight:720;letter-spacing:-.016em;padding
 #rscale::before{content:"";position:absolute;bottom:9px;height:9px;left:50cqw;right:50cqw;background:repeating-linear-gradient(90deg,rgba(255,255,255,.36) 0 1.5px,transparent 1.5px 24px)}
 #ruler{container-type:inline-size}
 #rscale span{position:absolute;top:11px;transform:translateX(-50%);font-size:13px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+#rscale span.under{color:transparent!important}
 #rscale span.d{color:#fff}
 #rscale span.d::first-letter{text-transform:uppercase}
 #rscale span::after{content:"";position:absolute;left:50%;top:22px;width:2px;height:17px;border-radius:2px;background:#fff}
