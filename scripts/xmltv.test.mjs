@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, time, kind, day } from './xmltv.mjs';
+import { parse, time, kind, day, paris } from './xmltv.mjs';
 
 test('heures et fuseau', () => {
   assert.equal(time('20261229211000 +0100'), Date.UTC(2026, 11, 29, 20, 10) / 1000);
   assert.equal(day(time('20261230003000 +0100')), '2026-12-30');
+});
+test('heure de Paris, hiver et été', () => {
+  assert.equal(paris('2026-12-29', 21, 20), Date.UTC(2026, 11, 29, 20, 20) / 1000);
+  assert.equal(paris('2027-07-01', 21, 20), Date.UTC(2027, 6, 1, 19, 20) / 1000);
 });
 test('genres', () => {
   assert.equal(kind(['Série policière']), 'serie');

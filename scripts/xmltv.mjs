@@ -93,3 +93,10 @@ export function parse(xml, channels) {
 
 const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
 export const day = s => fmt.format(new Date(s * 1000));
+
+/** Heure de Paris d'un jour « AAAA-MM-JJ » -> secondes epoch, heure d'été comprise. */
+export function paris(d, h, m = 0) {
+  const [Y, M, D] = d.split('-').map(Number), guess = Date.UTC(Y, M - 1, D, h, m) / 1000;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(guess * 1000)).map(x => [x.type, +x.value]));
+  return 2 * guess - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) / 1000;
+}

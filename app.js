@@ -400,7 +400,10 @@ async function boot() {
   $('#main').innerHTML = `<header class="head"><h1>En direct</h1></header><div class="sk" style="height:350px;border-radius:28px"></div>${'<div class="sk" style="height:66px"></div>'.repeat(4)}`;
   try {
     await load();
-    if (!$('.wel')) { if (navigator.standalone === false && !store.get('web')) install(); else choose(); }
+    // Lien direct vers un programme, posé par le widget : #tf1-1798574400
+    const linked = progs.get(location.hash.slice(1));
+    if (linked) { history.replaceState({ l: 0 }, '', location.pathname); sheet(linked); }
+    else if (!$('.wel')) { if (navigator.standalone === false && !store.get('web')) install(); else choose(); }
   } catch (e) {
     console.error(e);
     if (!IX) $('#main').innerHTML = empty('cloud', 'Pas de connexion', "Le guide n'a pas pu être chargé.", '<button class="cta" data-act="retry" style="margin-top:14px">Réessayer</button>');

@@ -2,7 +2,7 @@
 //   node scripts/build-data.mjs [fichier.xml|.gz] [dossier de sortie]
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
-import { parse, day } from './xmltv.mjs';
+import { parse, day, paris } from './xmltv.mjs';
 import { enrich } from './tmdb.mjs';
 
 const SRC = process.argv[2] || process.env.XMLTV_URL || 'https://xmltvfr.fr/xmltv/xmltv_tnt.xml.gz';
@@ -36,10 +36,18 @@ await writeFile(`${OUT}/index.json`, JSON.stringify({
   at: Math.floor(Date.now() / 1000), days: names, tmdb: !!process.env.TMDB_KEY,
   channels: channels.filter(c => found.has(c.id)).map(({ match, logo, ...c }) => ({ ...c, logo: logo ? `logos/${logo}.png` : icons[c.id] ?? null })),
 }));
-// Résumé léger pour le widget : 36 h, champs utiles seulement.
-const t = Date.now() / 1000;
-await writeFile(`${OUT}/widget.json`, JSON.stringify(programs.filter(p => p.e > t && p.s < t + 129600 && p.e - p.s >= 600)
-  .map(p => [p.c, p.s, p.e, p.t, p.g ?? '', p.m?.n ? p.m.n : p.n ? p.n * 2 : 0])));
+// Résumé léger pour le widget : 36 h, une ligne par programme [chaîne, début, fin, titre, note sur 10, 1 = première partie de soirée].
+const t = Date.now() / 1000, evening = new Set();
+for (const c of found) {
+  const l = programs.filter(p => p.c === c);
+  for (const d of names.slice(0, 3)) {
+    const at = paris(d, 21, 20), on = l.find(p => p.s <= at && p.e > at);
+    const one = on && on.e < at + 900 ? l.find(p => p.s >= on.e - 60 && p !== on) ?? on : on;
+    if (one) evening.add(one);
+  }
+}
+await writeFile(`${OUT}/widget.json`, JSON.stringify({ at: Math.floor(t), p: programs.filter(p => p.e > t && p.s < t + 129600 && (p.e - p.s >= 1200 || evening.has(p)))
+  .map(p => [p.c, p.s, p.e, p.t, p.m?.n ?? (p.n ? p.n * 2 : 0), evening.has(p) ? 1 : 0]) }));
 const n = f => programs.filter(f).length;
 console.log(`${programs.length} programmes, ${found.size} chaînes, jours ${names.join(' ')}`);
 console.log(`image ${n(p => p.i)}, résumé ${n(p => p.d)}, note guide ${n(p => p.n)}, note TMDB ${n(p => p.m?.n)}, bande-annonce ${n(p => p.m?.yt)}`);
