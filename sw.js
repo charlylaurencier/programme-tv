@@ -1,5 +1,5 @@
 // Coquille : réseau d'abord, cache si hors ligne. Images : cache d'abord, 400 au plus.
-const SHELL = 'shell-1', IMG = 'img-1';
+const SHELL = 'shell-2', IMG = 'img-1';
 const FILES = ['./', 'app.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
@@ -8,7 +8,7 @@ self.addEventListener('activate', e => e.waitUntil(caches.keys()
 async function netFirst(req) {
   const c = await caches.open(SHELL);
   try {
-    const r = await fetch(req, { signal: AbortSignal.timeout(6000) });
+    const r = await fetch(req.url, { cache: 'no-cache', signal: AbortSignal.timeout(6000) }); // GitHub Pages laisse sinon 10 min de cache
     if (r.ok) {
       c.put(req, r.clone());
       // Les journées passées ne servent plus.
