@@ -1,0 +1,1 @@
+{"name":"programme-tv","private":true,"type":"module","scripts":{"data":"node scripts/build-data.mjs","test":"node --test scripts/*.test.mjs"}}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Programme TV</title>
+<meta name="description" content="Le programme de la TNT, en direct, ce soir et les prochains jours.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Programme TV">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="ambient" aria-hidden="true"></div>
+<div id="scrim" aria-hidden="true"></div>
+<main id="main"></main>
+<div id="dock" hidden>
+  <div id="ruler" class="glass" hidden>
+    <div id="rtrack" tabindex="0" role="slider" aria-label="Heure affichée"><div id="rscale"></div></div>
+    <button id="rtime" data-act="now"></button>
+  </div>
+  <nav id="tabs"></nav>
+</div>
+<div id="layers"></div>
+<div id="toast" class="glass" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+name: Guide TV
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+  schedule: # heures UTC ; la source publie vers 4 h 20, heure de Paris
+    - cron: '47 3 * * *'
+    - cron: '23 9 * * *'
+    - cron: '23 16 * * *'
+permissions: { contents: read, pages: write, id-token: write, actions: write }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with: { path: .cache, key: 'tmdb-${{ github.run_id }}', restore-keys: tmdb- }
+      - run: npm test
+      - run: npm run data
+        env: { TMDB_KEY: '${{ secrets.TMDB_KEY }}' }
+      - run: mkdir _site && cp -r index.html app.css app.js sw.js manifest.webmanifest icons logos data _site/
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: pages
+        uses: actions/deploy-pages@v4
+      # GitHub coupe les tâches planifiées d'un dépôt public après 60 jours sans commit : ceci remet le compteur à zéro.
+      - if: always()
+        continue-on-error: true
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/enable"
+        env: { GH_TOKEN: '${{ github.token }}' }
