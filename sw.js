@@ -1,5 +1,5 @@
 // Coquille : réseau d'abord, cache si hors ligne. Images : cache d'abord, 400 au plus.
-const SHELL = 'shell-2', IMG = 'img-1';
+const SHELL = 'shell-3', IMG = 'img-1';
 const FILES = ['./', 'app.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()

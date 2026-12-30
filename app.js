@@ -39,7 +39,7 @@ const P = {
   mark: '<path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4.5L6 21Z"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
   star: '<path d="m12 3 2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8Z"/>',
-  x: '<path d="M6 6l12 12M18 6 6 18"/>', back: '<path d="m15 5-7 7 7 7"/>', play: '<path d="M8 5.5v13l10.5-6.5Z" fill="currentColor"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>', back: '<path d="m15 5-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>', play: '<path d="M8 5.5v13l10.5-6.5Z" fill="currentColor"/>',
   share: '<path d="M12 15V3m0 0L8 7m4-4 4 4M7 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/>',
   grab: '<path d="M4 9h16M4 15h16"/>', plus: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M12 8v8M8 12h8"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', dots: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>', cloud: '<path d="M4 4l16 16M9 6a6 6 0 0 1 9 4 4 4 0 0 1 2.5 6.500M6.500 9A5 5 0 0 0 7 19h10"/>',
@@ -276,17 +276,42 @@ addEventListener('popstate', e => { while (layers.length > (e.state?.l ?? 0)) {
   focus?.isConnected && focus.focus({ preventScroll: true });
 } });
 const close = () => layers.length && history.back();
-addEventListener('keydown', e => e.key === 'Escape' && close());
+addEventListener('keydown', e => { if (e.key === 'Escape') close(); const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s && layers.length) layers.at(-1).el.zap?.(s); });
 
-function sheet(p, from) {
-  const c = byId.get(p.c); if (!c) return;
-  const n = now(), on = p.s <= n && p.e > n, isSaved = saved.some(x => x.id === p.id), nx = after(p);
+/* ---------- Zapper : chaîne précédente ou suivante, dans l'ordre de l'app (favoris d'abord) ---------- */
+const around = (id, step, ok) => { const l = ordered(), i = l.findIndex(c => c.id === id); for (let k = 1; k < l.length; k++) { const c = l[(i + step * k + l.length * k) % l.length]; if (ok(c)) return c; } };
+const zapBar = (id, title) => {
+  const side = (c, step) => c ? `<button data-act="zap" data-step="${step}" data-c="${c.id}" aria-label="Chaîne ${step < 0 ? 'précédente' : 'suivante'} : ${esc(c.name)}">${ic(step < 0 ? 'back' : 'next')}${logo(c)}<span><b class="clip">${esc(c.name)}</b><span class="clip">${esc(title(c))}</span></span></button>` : '';
+  const ok = c => !!title(c);
+  return `<nav class="zap glass" aria-label="Changer de chaîne">${side(around(id, -1, ok), -1)}${side(around(id, 1, ok), 1)}</nav>`;
+};
+/** Glissement horizontal, hors des zones qui défilent déjà et du bord gauche réservé au retour d'iOS. */
+function swipe(area, moved, go) {
+  let x0 = null, y0, dx = 0;
+  area.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = e.touches.length === 1 && t.clientX > 28 && !e.target.closest('.facts,.cast,.strip,.zap,iframe') ? t.clientX : null; y0 = t.clientY; dx = 0; }, { passive: true });
+  area.addEventListener('touchmove', e => {
+    if (x0 === null) return;
+    const x = e.touches[0].clientX - x0, y = e.touches[0].clientY - y0;
+    if (!dx) { if (Math.abs(y) > 8 && Math.abs(y) >= Math.abs(x)) { x0 = null; return; } if (Math.abs(x) < 12) return; }
+    if (e.cancelable) e.preventDefault();
+    dx = x || .1; const m = moved(); m.style.animation = m.style.transition = 'none'; m.style.transform = `translateX(${dx * .55}px)`; m.style.opacity = 1 - Math.min(.5, Math.abs(dx) / 500);
+  }, { passive: false });
+  const end = e => { if (x0 === null || !dx) return; x0 = null; const m = moved(), ok = e.type === 'touchend' && Math.abs(dx) > 64; if (!ok || !go(dx < 0 ? 1 : -1)) { m.style.transition = '.35s cubic-bezier(.32,.72,0,1)'; m.style.transform = m.style.opacity = ''; } dx = 0; };
+  area.addEventListener('touchend', end); area.addEventListener('touchcancel', end);
+}
+const slide = (els, step) => calm.matches || els.forEach(x => x?.animate([{ opacity: 0, transform: `translateX(${step * 70}px)` }, {}], { duration: 340, easing: 'cubic-bezier(.32,.72,0,1)' }));
+
+/** L'heure de référence reste la même d'une chaîne à l'autre : maintenant si le programme est en cours, sinon peu après son début. */
+const moment = p => { const n = now(); return p.s <= n && p.e > n ? n : Math.min(p.s + 600, (p.s + p.e) / 2); };
+function sheetHtml(p, t) {
+  const c = byId.get(p.c), n = now(), on = p.s <= n && p.e > n, isSaved = saved.some(x => x.id === p.id), nx = after(p);
   const again = [...progs.values()].filter(q => q.id !== p.id && q.e > n && q.t === p.t && (q.st ?? '') === (p.st ?? '')).sort((a, b) => a.s - b.s).slice(0, 4);
   const facts = [[dur(p.e - p.s), 'Durée'], p.m?.n && [`<span class="note" style="font-size:20px">★ ${num(p.m.n)}</span>`, 'TMDB, sur 10'], p.n && [`<span class="note" style="font-size:20px">★ ${num(p.n)}</span>`, 'Guide TV, sur 5'], p.y && [esc(p.y), 'Année'], p.age && [`-${+p.age}`, 'Âge conseillé'], p.co && p.co.length < 15 && [esc(p.co), 'Origine']].filter(Boolean);
   const fic = p.k === 'film' || p.k === 'serie';
   const yt = p.m?.yt ? `<button class="cta" data-act="yt" data-yt="${esc(p.m.yt)}">${ic('play')}Bande-annonce</button>`
     : fic ? `<a class="cta" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(`${p.t} ${p.k === 'film' ? p.y ?? '' : 'série'} bande annonce vf`)}">${ic('play')}Bande-annonce</a>` : '';
-  const el = push(`<div class="dim" data-act="close"></div><div class="sheet" style="--c:${esc(c.color)}">${p.i ? `<img class="bgi" src="${esc(p.i)}" alt="" referrerpolicy="no-referrer">` : ''}
+  for (const s of [-1, 1]) { const q = around(c.id, s, x => at(x.id, t)); const u = q && at(q.id, t).i; if (u) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = u; } }
+  return `${p.i ? `<img class="bgi" src="${esc(p.i)}" alt="" referrerpolicy="no-referrer">` : ''}
     <div class="scroll">${pic(p, 'hero', true)}<div class="body">
       <button class="chan" data-act="chan" data-c="${c.id}">${logo(c)}<span><span class="time">${on ? 'En ce moment' : `${dayName(dayKey(p.s))}, ${hm(p.s)}`}</span><br><span class="meta">${esc(c.name)} · ${hm(p.s)} – ${hm(p.e)}</span></span></button>
       <div><h1>${esc(p.t)}</h1>${p.st || p.ep || p.g ? `<p class="meta" style="margin-top:7px;font-size:16px">${dot([esc(p.g), esc(p.ep), esc(p.st)])}</p>` : ''}</div>
@@ -299,7 +324,20 @@ function sheet(p, from) {
       ${again.length ? `<div><h2>Autres diffusions</h2>${again.map(q => row(q, dayName(dayKey(q.s)))).join('')}</div>` : ''}
       ${nx ? `<div><h2>Ensuite sur ${esc(c.name)}</h2>${row(nx)}</div>` : ''}
       ${navigator.share ? `<button class="cta soft" data-act="share" data-id="${esc(p.id)}">${ic('share')}Partager</button>` : ''}
-    </div></div><span class="knob"></span><button class="x glass" data-act="close" aria-label="Fermer">${ic('x')}</button></div>`, from);
+    </div></div><span class="knob"></span><button class="x glass" data-act="close" aria-label="Fermer">${ic('x')}</button>${zapBar(c.id, x => at(x.id, t)?.t)}`;
+}
+function sheet(p, from) {
+  const c = byId.get(p.c); if (!c) return;
+  const t = moment(p), el = push(`<div class="dim" data-act="close"></div><div class="sheet" style="--c:${esc(c.color)}">${sheetHtml(p, t)}</div>`, from), sh = $('.sheet', el);
+  let cur = c.id;
+  el.zap = step => {
+    const q = around(cur, step, x => at(x.id, t)); if (!q) return false;
+    cur = q.id; sh.style.setProperty('--c', q.color); sh.innerHTML = sheetHtml(at(q.id, t), t); drag(el);
+    slide([$('.hero', sh), $('.body', sh)], step); return true;
+  };
+  swipe(sh, () => $('.scroll', sh), el.zap); drag(el);
+}
+function drag(el) {
   // Tirer vers le bas pour fermer.
   const sh = $('.sheet', el), sc = $('.scroll', el); let y0 = null, x0, t0, dy = 0;
   sc.addEventListener('touchstart', e => { y0 = sc.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; t0 = e.timeStamp; dy = 0; }, { passive: true });
@@ -315,9 +353,18 @@ function sheet(p, from) {
   sc.addEventListener('touchend', end); sc.addEventListener('touchcancel', end);
 }
 
+const pageHtml = (c, day) => `<div class="page" style="--c:${esc(c.color)}"><div class="phead"><div class="big-logo">${c.logo ? `<img src="${esc(c.logo)}" alt="${esc(c.name)}">` : `<h1>${esc(c.name)}</h1>`}</div><p class="meta">Canal ${c.num}</p></div><div class="strip">${IX.days.map(d => `<button class="pill" data-act="cday" data-c="${c.id}" data-d="${d}" aria-pressed="${d === day}">${dayName(d)}</button>`).join('')}</div><div class="slots"></div></div>
+    <button class="x l glass" data-act="close" aria-label="Retour">${ic('back')}</button><button class="x glass ${isFav(c.id) ? 'on' : ''}" data-act="fav" data-c="${c.id}" aria-label="Favori" aria-pressed="${isFav(c.id)}">${ic('star')}</button>${zapBar(c.id, x => at(x.id, now())?.t ?? `Canal ${x.num}`)}`;
 function channel(c) {
-  const el = push(`<div class="page" style="--c:${esc(c.color)}"><div class="phead"><div class="big-logo">${c.logo ? `<img src="${esc(c.logo)}" alt="${esc(c.name)}">` : `<h1>${esc(c.name)}</h1>`}</div><p class="meta">Canal ${c.num}</p></div><div class="strip">${IX.days.map((d, i) => `<button class="pill" data-act="cday" data-c="${c.id}" data-d="${d}" aria-pressed="${!i}">${dayName(d)}</button>`).join('')}</div><div class="slots"></div></div>
-    <button class="x l glass" data-act="close" aria-label="Retour">${ic('back')}</button><button class="x glass ${isFav(c.id) ? 'on' : ''}" data-act="fav" data-c="${c.id}" aria-label="Favori" aria-pressed="${isFav(c.id)}">${ic('star')}</button>`);
+  const el = push(pageHtml(c, IX.days[0]));
+  let cur = c;
+  el.zap = step => {
+    const q = around(cur.id, step, () => true); if (!q) return false;
+    const day = $('.strip [aria-pressed=true]', el)?.dataset.d ?? IX.days[0], x = $('.strip', el).scrollLeft;
+    cur = q; el.innerHTML = pageHtml(q, day); $('.page', el).style.animation = 'none'; slots(el, q, day); $('.strip', el).scrollLeft = x;
+    slide([$('.big-logo', el), $('.slots', el)], step); return true;
+  };
+  swipe(el, () => $('.page', el), el.zap);
   slots(el, c, IX.days[0]);
 }
 function slots(el, c, d) {
@@ -348,6 +395,8 @@ const A = {
     setFavs(on ? [...(favs ?? []), id] : favs.filter(x => x !== id));
     toast(on ? `${name} ajoutée aux favoris` : `${name} retirée des favoris`);
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    const zb = $('.zap', b.closest('.layer') ?? document.createElement('i'));
+    if (zb) zb.outerHTML = zapBar(id, x => at(x.id, now())?.t ?? `Canal ${x.num}`); // l'ordre vient de changer
     if (b.closest('.layer')) draw(); else if (document.startViewTransition && !calm.matches) document.startViewTransition(() => draw()); else draw();
   },
   save: b => {
@@ -357,6 +406,7 @@ const A = {
     if (S.tab === 'liste') draw();
   },
   share: b => { const p = findP(b.dataset.id); navigator.share({ title: p.t, text: `${p.t}, ${dayName(dayKey(p.s)).toLowerCase()} à ${hm(p.s)} sur ${byId.get(p.c).name}` }).catch(() => {}); },
+  zap: b => { const l = b.closest('.layer'), step = +b.dataset.step; if (l.zap(step)) $(`.zap [data-step="${step}"]`, l)?.focus({ preventScroll: true }); },
   yt: b => { const h = $('.hero', b.closest('.sheet')); h.classList.add('vid'); h.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(b.dataset.yt)}?autoplay=1&playsinline=1&rel=0&hl=fr" title="Bande-annonce" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`; b.remove(); h.parentElement.scrollTo({ top: 0, behavior: 'smooth' }); },
   genre: b => { S.genre = b.dataset.g ?? null; S.more = 60; $('#res').innerHTML = results(); scrollTo(0, 0); },
   more: () => { S.more += 60; $('#res').innerHTML = results(); },
