@@ -4,6 +4,7 @@ import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { parse, day, paris } from './xmltv.mjs';
 import { enrich } from './tmdb.mjs';
+import { fine } from './genres.mjs';
 
 const SRC = process.argv[2] || process.env.XMLTV_URL || 'https://xmltvfr.fr/xmltv/xmltv_tnt.xml.gz';
 const OUT = process.argv[3] || 'data', CACHE = '.cache/tmdb.json';
@@ -24,6 +25,7 @@ if (process.env.TMDB_KEY) {
   await mkdir('.cache', { recursive: true });
   await writeFile(CACHE, JSON.stringify(cache));
 }
+fine(programs);
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
@@ -51,4 +53,6 @@ await writeFile(`${OUT}/widget.json`, JSON.stringify({ at: Math.floor(t), p: pro
 const n = f => programs.filter(f).length;
 console.log(`${programs.length} programmes, ${found.size} chaînes, jours ${names.join(' ')}`);
 console.log(`image ${n(p => p.i)}, résumé ${n(p => p.d)}, note guide ${n(p => p.n)}, note TMDB ${n(p => p.m?.n)}, bande-annonce ${n(p => p.m?.yt)}`);
+const fic = programs.filter(p => (p.k === 'film' || p.k === 'serie') && p.e - p.s >= 1200);
+console.log(`genre précis : ${fic.filter(p => p.x).length} films et séries sur ${fic.length}`);
 console.log('Chaînes absentes du flux :', channels.filter(c => !found.has(c.id)).map(c => c.name).join(', ') || 'aucune');

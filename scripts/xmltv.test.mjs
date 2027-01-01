@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, time, kind, day, paris } from './xmltv.mjs';
+import { genres, fine, baseTitle } from './genres.mjs';
 
 test('heures et fuseau', () => {
   assert.equal(time('20261229211000 +0100'), Date.UTC(2026, 11, 29, 20, 10) / 1000);
@@ -34,4 +35,17 @@ test('programme complet', () => {
   assert.equal(p.i, 'https://x/i.jpg');
   assert.deepEqual(p.cast, [['C D', 'Léa']]);
   assert.deepEqual([p.ep, p.age, p.n, p.y, p.k], ['S2 É5', 12, 4, '2019', 'film']);
+});
+test('genres précis', () => {
+  assert.deepEqual(genres('serie', ['Série', 'Série policière']), ['policier']);
+  assert.deepEqual(genres('film', ['Comédie dramatique']), ['comedie']);
+  assert.deepEqual(genres('film', ['Cinéma']), []);
+  assert.deepEqual(genres('doc', ['Documentaire', 'Documentaire animalier']), ['nature']);
+  assert.equal(baseTitle('NCIS - S16E21'), 'NCIS');
+  assert.equal(baseTitle('Beverly Hills (Le procès) S8 (22/32)'), 'Beverly Hills');
+});
+test('genre repris des autres diffusions, des séries connues, de TMDB ou du résumé', () => {
+  const l = [{ k: 'serie', t: 'Zorg - S01E01', x: ['sf'] }, { k: 'serie', t: 'Zorg' }, { k: 'serie', t: 'Capitaine Marleau' }, { k: 'film', t: 'A', m: { gi: [18, 35] } }, { k: 'film', t: 'B', d: 'Un assassinat à Lyon.' }, { k: 'film', t: 'C', d: 'Une famille part en vacances.' }];
+  fine(l);
+  assert.deepEqual(l.map(p => p.x?.join()), ['sf', 'sf', 'policier', 'comedie', 'policier', undefined]);
 });

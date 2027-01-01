@@ -23,7 +23,7 @@ export async function enrich(programs, key, cache, log = console.log) {
   let hit = 0;
   const lookup = async (k, p) => {
     const old = cache[k];
-    if (old && now - old.at < week) return old.v;
+    if (old && now - old.at < week && (!old.v || old.v.gi)) return old.v;
     const type = p.k === 'film' ? 'movie' : 'tv';
     const { results = [] } = await get(`/search/${type}`, { query: p.t });
     // Correspondance stricte : mieux vaut aucune note qu'une note d'un autre film.
@@ -36,7 +36,7 @@ export async function enrich(programs, key, cache, log = console.log) {
       const { results: vids = [] } = await get(`/${type}/${best.id}/videos`, { include_video_language: 'fr,en' });
       const score = x => (x.iso_639_1 === 'fr' ? 4 : 0) + (x.type === 'Trailer' ? 2 : 0) + (x.official ? 1 : 0);
       const yt = vids.filter(x => x.site === 'YouTube' && /Trailer|Teaser/.test(x.type)).sort((a, b) => score(b) - score(a))[0];
-      v = { id: `${type}/${best.id}`, ...(best.vote_count >= 20 && { n: Math.round(best.vote_average * 10) / 10 }), ...(yt && { yt: yt.key }), ...(best.backdrop_path && { bg: best.backdrop_path }) };
+      v = { id: `${type}/${best.id}`, gi: best.genre_ids ?? [], ...(best.vote_count >= 20 && { n: Math.round(best.vote_average * 10) / 10 }), ...(yt && { yt: yt.key }), ...(best.backdrop_path && { bg: best.backdrop_path }) };
     }
     cache[k] = { at: now, v };
     return v;

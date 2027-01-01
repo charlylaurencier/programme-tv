@@ -1,11 +1,12 @@
 // Lecture du format XMLTV et mise en forme pour l'app. Aucune dépendance.
+import { genres, isSeries, norm } from './genres.mjs';
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 export const decode = s => s
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
   .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (m, e) =>
     e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENT[e] ?? m)
   .trim();
-export const norm = s => (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' et ').replace(/\+/g, 'plus').replace(/[^a-z0-9]/g, '');
+export { norm };
 
 const attrs = s => Object.fromEntries([...(s ?? '').matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(m => [m[1], decode(m[2] ?? m[3])]));
 const all = (x, tag) => [...x.matchAll(new RegExp(`<${tag}(\\s[^>]*?)?(?:/>|>([\\s\\S]*?)</${tag}>)`, 'g'))].map(m => ({ a: attrs(m[1]), v: m[2] ?? '' }));
@@ -79,6 +80,8 @@ export function parse(xml, channels) {
     const ep = /^\s*(\d*)[^.]*\.\s*(\d*)/.exec(all(v, 'episode-num').find(n => (n.a.system ?? 'xmltv_ns') === 'xmltv_ns')?.v ?? '');
     if (ep && (ep[1] || ep[2])) put('ep', [ep[1] && `S${+ep[1] + 1}`, ep[2] && `É${+ep[2] + 1}`].filter(Boolean).join(' '));
     p.k = kind(cats, { mins: (e - s) / 60, ep: p.ep, st: p.st, crew: p.dir && p.cast });
+    if (p.k === 'film' && isSeries(p.t, p.g)) p.k = 'serie';
+    put('x', genres(p.k, cats));
     const age = /(\d+)/.exec(text(all(v, 'rating')[0]?.v ?? '', 'value'))?.[1];
     if (+age >= 10) p.age = +age;
     const star = /([\d.,]+)\s*\/\s*(\d+)/.exec(text(all(v, 'star-rating')[0]?.v ?? '', 'value'));

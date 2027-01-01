@@ -45,6 +45,7 @@ const P = {
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', dots: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>', cloud: '<path d="M4 4l16 16M9 6a6 6 0 0 1 9 4 4 4 0 0 1 2.5 6.500M6.500 9A5 5 0 0 0 7 19h10"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 5v14M16 5v14M3 12h18"/>', serie: '<rect x="3" y="4" width="18" height="12" rx="3"/><path d="M8 20h8"/>',
   doc: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', sport: '<circle cx="12" cy="12" r="9"/><path d="m12 8 4 3-1.500 4.500h-5L8 11ZM12 3v5M20.500 10 16 11M17.500 19l-3-3.500M6.500 19l3-3.500M3.500 10 8 11"/>',
+  wand: '<path d="M11 4.500 12.900 9.600 18 11.500l-5.100 1.900L11 18.500l-1.900-5.100L4 11.500l5.100-1.900ZM18.500 3v4M16.500 5h4M19 17v3.500M17.250 18.750h3.500"/>', mag: '<rect x="4" y="3.500" width="16" height="17" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   jeunesse: '<circle cx="12" cy="12" r="9"/><path d="M8 14c1 3 7 3 8 0M9 9h.01M15 9h.01"/>', divertissement: '<path d="M12 3v18M5 8l14 8M19 8 5 16"/>',
 };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -110,7 +111,7 @@ const empty = (i, h, t, b = '') => `<div class="empty">${ic(i)}<h3>${h}</h3><p>$
 const V = {
   live() {
     const l = ordered(), top = l.slice(0, favs?.length ? favs.length : 6), rest = l.slice(top.length);
-    return `<header class="head"><div><p id="lday"></p><h1 id="ltitle"></h1></div></header>
+    return `<header class="head"><div><p id="lday"></p><h1 id="ltitle"></h1></div><button class="wand glass" data-act="ask" aria-label="Que regarder ce soir ?">${ic('wand')}</button></header>
       <div class="car" id="car">${top.map((c, i) => `<button class="card tap" data-act="open" data-live="${c.id}" ${i < 2 ? 'data-eager' : ''}></button>`).join('')}</div>
       ${rest.length ? `<div><h2>${favs?.length ? 'Sur les autres chaînes' : 'Toutes les chaînes'}</h2>${rest.map(c => `<button class="row" data-act="open" data-live="${c.id}"></button>`).join('')}</div>` : ''}`;
   },
@@ -119,6 +120,7 @@ const V = {
     const n = favs?.length ? l.filter(x => isFav(x[0].id)).length : 5;
     return `<header class="head"><div><p>${f('long', paris(S.day, 12))}</p><h1>${S.day === dayKey(now()) ? 'Ce soir' : 'En soirée'}</h1></div></header>
       <div class="strip">${IX.days.map(d => `<button class="pill" data-act="day" data-d="${d}" aria-pressed="${d === S.day}">${dayName(d, true)}</button>`).join('')}</div>
+      <button class="ask tap" data-act="ask" data-d="${S.day}">${ic('wand')}<span><b>Que regarder ${eveName(S.day)} ?</b><span>Deux questions, une idée</span></span>${ic('next')}</button>
       <div class="seg ${S.part === 2 ? 'b' : ''}"><button data-act="part" data-n="1" aria-pressed="${S.part === 1}">1re partie</button><button data-act="part" data-n="2" aria-pressed="${S.part === 2}">2e partie</button></div>
       <div id="eve">${l.slice(0, n).map(([c, p], i) => `<button class="big tap" data-act="open" data-id="${esc(p.id)}">${pic(p, '', i < 2)}${logo(c)}<span class="badge glass">${hm(p.s)}</span><span class="txt"><h3 class="two">${esc(p.t)}</h3><span class="meta clip">${dot([note(p), sub(p), dur(p.e - p.s)])}</span></span></button>`).join('')}
       ${l.length > n ? `<h2>${n ? 'Sur les autres chaînes' : 'Toutes les chaînes'}</h2>${l.slice(n).map(x => row(x[1])).join('')}` : ''}
@@ -374,6 +376,67 @@ function slots(el, c, d) {
   if (cur) page.scrollTop = Math.max(0, cur.offsetTop - innerHeight * .36);
 }
 
+/* ---------- Que regarder ? Une page par question : le geste retour revient à la précédente ---------- */
+const KINDS = [...GENRES, ['mag', 'Magazines et infos', '#4a5568']];
+const FINE = {
+  policier: 'Policier', comedie: 'Comédie', action: 'Action et aventure', drame: 'Drame', sf: 'SF et fantastique', romance: 'Romance', horreur: 'Horreur', western: 'Western', histoire: 'Histoire', animation: 'Animation',
+  nature: 'Nature et animaux', voyage: 'Voyage et découverte', societe: 'Société', science: 'Sciences', culture: 'Culture', crime: 'Affaires criminelles',
+  jeu: 'Jeux', telerealite: 'Téléréalité', humour: 'Humour', musique: 'Musique', spectacle: 'Spectacle',
+  football: 'Football', rugby: 'Rugby', tennis: 'Tennis', cyclisme: 'Cyclisme', moteurs: 'Sports mécaniques', hiver: "Sports d'hiver", combat: 'Combat', cuisine: 'Cuisine et art de vivre', politique: 'Politique', journal: 'Infos',
+};
+const WEIGHT = { film: 1.5, serie: 1, doc: 1, divertissement: .5, sport: .5, magazine: 0, jeunesse: -1, info: -4 };
+const eveName = d => d === dayKey(now()) ? 'ce soir' : `${dayName(d) === 'Demain' ? 'demain' : f('long', paris(d, 12)).split(' ')[0]} soir`;
+const bare = t => norm(t.replace(/\s+-\s+S\d+\s?E\d+.*$/i, '').replace(/\s+S\d+\s+\(.*$/i, '').replace(/\s+\([^()]*\)\s*$/, ''));
+/** Candidats du moment (when « now ») ou de la soirée (« eve »), du plus au moins conseillé, un seul par titre. */
+function ideas({ when, day, k, x }) {
+  const n = now(), from = paris(day, 20, 40), to = paris(day, 24, 30), best = new Map();
+  const gone = p => Math.max(0, (n - p.s) / (p.e - p.s)); // part déjà passée
+  const fits = p => p.e > n && (when === 'now' ? p.s <= n + 1800 && gone(p) < .6 && p.e - n >= 900 : p.s >= from && p.s < to && gone(p) < .35);
+  const primes = when === 'eve' && new Set(CH.map(c => prime(c.id, day, 1)?.id));
+  const rank = p => WEIGHT[p.k] + (isFav(p.c) ? 3 : 0) + (score(p) ? score(p) - 6 : 0) + (p.i ? 1 : 0) + (p.new ? 1 : 0) + (p.e - p.s >= 2700 ? .5 : 0) + (primes && primes.has(p.id) ? 2 : 0) - gone(p) * 4 - (when === 'eve' ? Math.max(0, p.s - paris(day, 21, 30)) / 2400 : 0) - byId.get(p.c).num * .03;
+  for (const p of progs.values()) {
+    if (!(p.k in WEIGHT) || p.e - p.s < 1200 || !fits(p) || p.age >= 18 || !byId.has(p.c)) continue;
+    const kind = p.k === 'info' || p.k === 'magazine' ? 'mag' : p.k;
+    if ((k && kind !== k) || (x && !p.x?.includes(x))) continue;
+    const key = bare(p.t), r = rank(p), old = best.get(key);
+    // Plusieurs épisodes à la suite : on propose le premier, pas celui de minuit.
+    if (!old || (old.p.c === p.c ? p.s < old.p.s : r > old.r)) best.set(key, { p, r, kind });
+  }
+  return [...best.values()].sort((a, b) => b.r - a.r);
+}
+const askLayer = body => push(`<div class="page askp">${body}</div><button class="x l glass" data-act="close" aria-label="Retour">${ic('back')}</button><button class="x glass" data-act="askend" aria-label="Fermer">${ic('x')}</button>`);
+const askWhen = q => q.when === 'now' ? 'En ce moment' : eveName(q.day).replace(/^./, c => c.toUpperCase());
+const plural = n => `${n} idée${n > 1 ? 's' : ''}`;
+const tile = (attrs, label, n, color, icon) => `<button class="genre tap" style="--g:${color}" data-act="askgo" ${attrs}>${icon ? ic(icon) : ''}<span>${label}<small>${plural(n)}</small></span></button>`;
+const anyTile = (attrs, n) => `<button class="any tap" data-act="askgo" ${attrs}>${ic('wand')}<span>Peu importe<small>${n > 1 ? `Choisis pour moi parmi ${plural(n)}` : 'Choisis pour moi'}</small></span>${ic('next')}</button>`;
+function askKinds(q) {
+  const l = ideas(q), both = q.day === dayKey(now()) && ideas({ ...q, when: q.when === 'now' ? 'eve' : 'now' }).length;
+  return `<header class="head"><div><p>${q.day === dayKey(now()) ? f('long', now()) : f('long', paris(q.day, 12))}</p><h1>On regarde quoi&nbsp;?</h1></div></header>
+    ${both ? `<div class="seg ${q.when === 'eve' ? 'b' : ''}"><button data-act="askwhen" data-w="now" aria-pressed="${q.when === 'now'}">En ce moment</button><button data-act="askwhen" data-w="eve" aria-pressed="${q.when === 'eve'}">Ce soir</button></div>` : ''}
+    ${l.length ? `<div class="genres">${anyTile('data-any="1"', l.length)}${KINDS.map(g => [g, l.filter(i => i.kind === g[0]).length]).filter(x => x[1]).map(([g, n]) => tile(`data-k="${g[0]}"`, g[1], n, g[2], g[0])).join('')}</div>` : empty('moon', 'Rien à proposer', 'Le guide ne contient rien pour ce moment.')}`;
+}
+function askFine(q, l, gs) {
+  const g = KINDS.find(x => x[0] === q.k);
+  return `<header class="head"><div><p>${askWhen(q)} · ${g[1]}</p><h1>Plutôt quel genre&nbsp;?</h1></div></header>
+    <div class="genres fine">${anyTile('data-any="1"', l.length)}${gs.map(([x, n]) => tile(`data-x="${x}"`, FINE[x], n, g[2])).join('')}</div>`;
+}
+function askResult(q, i = 0) {
+  const l = ideas(q), g = KINDS.find(x => x[0] === q.k), top = l[i % l.length]?.p, n = now();
+  const since = p => p.s <= n ? 'Depuis' : '';
+  const head = `<header class="head"><div><p>${[askWhen(q), q.x && g[1]].filter(Boolean).join(' · ')}</p><h1>${q.x ? FINE[q.x] : g ? g[1] : 'Notre idée pour toi'}</h1></div></header>`;
+  if (!top) return head + empty('moon', 'Plus rien à proposer', 'Ces programmes viennent de se terminer. Reviens en arrière pour choisir autre chose.');
+  const rest = [...l.slice(i % l.length + 1), ...l.slice(0, i % l.length)].slice(0, 12).map(x => x.p);
+  // Un genre pointu donne parfois un seul titre : on élargit, en le disant.
+  const wide = q.x && l.length < 4 ? ideas({ ...q, x: null }).map(x => x.p).filter(p => !l.some(y => bare(y.p.t) === bare(p.t))).slice(0, 6) : [];
+  const c = byId.get(top.c);
+  return `${head}<div class="pick"><button class="big tap" data-act="open" data-id="${esc(top.id)}">${pic(top, '', true)}${logo(c)}<span class="badge glass">${top.s <= n ? `Encore ${dur(Math.max(60, top.e - n))}` : hm(top.s)}</span><span class="txt"><h3 class="two">${esc(top.t)}</h3><span class="meta clip">${dot([note(top), sub(top), dur(top.e - top.s)])}</span>${top.d ? `<span class="meta why">${esc(top.d)}</span>` : ''}</span></button>
+    ${l.length > 1 ? `<button class="cta soft" data-act="asknext">${ic('wand')}Une autre idée</button>` : ''}</div>
+    ${rest.length ? `<div><h2>Aussi possible</h2>${rest.map(p => row(p, since(p))).join('')}</div>` : ''}
+    ${wide.length ? `<div><h2>Dans les autres ${g[1].toLowerCase()}</h2>${wide.map(p => row(p, since(p))).join('')}</div>` : ''}`;
+}
+const askOpen = (q, body) => { askLayer(body).ask = { ...q, i: 0 }; };
+const topAsk = b => { const el = b.closest('.layer'); return el === layers.at(-1)?.el ? el : null; }; // un double appui ne doit pas ouvrir deux pages
+
 /* ---------- Actions ---------- */
 function setFavs(l) { favs = l; store.set('favs', l); }
 const findP = id => progs.get(id) ?? saved.find(p => p.id === id);
@@ -389,6 +452,25 @@ const A = {
     const tmp = document.createElement('template'); tmp.innerHTML = V.soir(); $('#eve').replaceWith(tmp.content.querySelector('#eve')); mood();
     $('#eve').animate?.([{ opacity: 0, transform: `translateX(${S.part === 2 ? 40 : -40}px)` }, {}], { duration: 340, easing: 'cubic-bezier(.32,.72,0,1)' });
   },
+  ask: b => {
+    if (layers.length) return;
+    const today = dayKey(now()), day = b.dataset.d ?? today, h = +hm(now()).slice(0, 2), q = { when: day === today && (h < 5 || h >= 23) ? 'now' : 'eve', day };
+    if (day === today && !ideas(q).length) q.when = q.when === 'now' ? 'eve' : 'now';
+    askOpen(q, askKinds(q));
+  },
+  askwhen: b => { const el = topAsk(b); if (!el || el.ask.when === b.dataset.w) return; el.ask.when = b.dataset.w; $('.page', el).innerHTML = askKinds(el.ask); $('.genres', el)?.animate?.([{ opacity: 0, transform: `translateX(${b.dataset.w === 'eve' ? 40 : -40}px)` }, {}], { duration: 340, easing: 'cubic-bezier(.32,.72,0,1)' }); },
+  askgo: b => {
+    const el = topAsk(b); if (!el) return;
+    const q = { ...el.ask, ...(b.dataset.k && { k: b.dataset.k }), ...(b.dataset.x && { x: b.dataset.x }) };
+    if (b.dataset.k) {
+      const l = ideas(q), n = {}; for (const { p } of l) for (const x of p.x ?? []) if (FINE[x]) n[x] = (n[x] ?? 0) + 1;
+      const gs = Object.entries(n).sort((a, b) => b[1] - a[1]);
+      if (gs.length > 1 && l.length > 3) return askOpen(q, askFine(q, l, gs)); // trop peu de choix : la deuxième question ne sert à rien
+    }
+    askOpen(q, askResult(q));
+  },
+  asknext: b => { const el = topAsk(b); if (!el) return; $('.page', el).innerHTML = askResult(el.ask, ++el.ask.i); $('[data-act=asknext]', el)?.focus({ preventScroll: true }); slide([$('.big', el)], 1); },
+  askend: () => { const n = layers.filter(l => l.el.ask).length; n && history.go(-n); },
   cday: b => { const el = b.closest('.layer'); $$('.strip .pill', el).forEach(x => x.setAttribute('aria-pressed', x === b)); slots(el, byId.get(b.dataset.c), b.dataset.d); if (b.dataset.d !== dayKey(now())) $('.page', el).scrollTop = 0; },
   fav: b => {
     const id = b.dataset.c, on = !isFav(id), name = byId.get(id).name;
